@@ -1,0 +1,10 @@
+target/
+.git/
+.gitignore
+.env
+*.docx
+*.pptx
+*.zip
+*.rar
+postman/
+.DS_Store

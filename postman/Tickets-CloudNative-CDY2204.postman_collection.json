@@ -1,0 +1,252 @@
+{
+  "info": {
+    "name": "CDY2204 S6 - Sistema de Tickets Cloud Native (API Gateway + Azure AD B2C + S3)",
+    "_postman_id": "cdy2204-s6-tickets-cloudnative",
+    "description": "Coleccion lista para probar todos los endpoints del Sistema de Gestion de Reservas de Eventos con Tickets a traves de AWS API Gateway protegido con JWT de Azure AD B2C.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "client_credentials",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{token_url}}",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "{{client_id}}",
+        "type": "string"
+      },
+      {
+        "key": "clientSecret",
+        "value": "{{client_secret}}",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "{{scope}}",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "AzureB2C-Tickets-JWT",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://REEMPLAZA-TU-ID.execute-api.us-east-1.amazonaws.com"
+    },
+    {
+      "key": "token_url",
+      "value": "https://login.microsoftonline.com/REEMPLAZA-TENANT-ID/oauth2/v2.0/token"
+    },
+    {
+      "key": "client_id",
+      "value": "REEMPLAZA-CLIENT-ID"
+    },
+    {
+      "key": "client_secret",
+      "value": "REEMPLAZA-CLIENT-SECRET"
+    },
+    {
+      "key": "scope",
+      "value": "api://REEMPLAZA-CLIENT-ID/.default"
+    },
+    {
+      "key": "ticket_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Generar Ticket (POST /api/tickets/generar)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "if (data && data.ticket && data.ticket.id) {",
+              "    pm.collectionVariables.set('ticket_id', data.ticket.id);",
+              "    console.log('ticket_id guardado:', data.ticket.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"evento\": \"Concierto Rock Santiago 2026\",\n  \"usuario\": \"Juan Perez\",\n  \"correoUsuario\": \"juan.perez@duocuc.cl\",\n  \"lugar\": \"Movistar Arena, Santiago\",\n  \"fechaEvento\": \"2026-12-15 20:30\",\n  \"categoria\": \"VIP\",\n  \"asiento\": \"A-12\",\n  \"cantidad\": 2,\n  \"precioUnitario\": 45000\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/tickets/generar",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "generar"]
+        }
+      }
+    },
+    {
+      "name": "2. Subir Ticket a S3 (POST /api/tickets/{id}/subir-s3)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tickets/{{ticket_id}}/subir-s3",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "{{ticket_id}}", "subir-s3"]
+        }
+      }
+    },
+    {
+      "name": "3a. Descargar Ticket por Usuario - PDF/ZIP (GET /api/tickets/descargar)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tickets/descargar?usuario=Juan%20Perez",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "descargar"],
+          "query": [
+            {
+              "key": "usuario",
+              "value": "Juan Perez"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3b. Descargar Tickets por Evento - JSON (GET /api/tickets/descargar)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tickets/descargar?evento=Concierto%20Rock&formato=json",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "descargar"],
+          "query": [
+            {
+              "key": "evento",
+              "value": "Concierto Rock"
+            },
+            {
+              "key": "formato",
+              "value": "json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. Modificar Detalles del Ticket (PUT /api/tickets/{id})",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoria\": \"PLATINUM\",\n  \"asiento\": \"VIP-01\",\n  \"cantidad\": 3,\n  \"precioUnitario\": 55000,\n  \"lugar\": \"Estadio Nacional, Santiago\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "5. Reportar Estadisticas por Evento (GET /api/tickets/estadisticas)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tickets/estadisticas",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "estadisticas"]
+        }
+      }
+    },
+    {
+      "name": "6. Eliminar Ticket Especifico (DELETE /api/tickets/{id})",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tickets/{{ticket_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "{{ticket_id}}"]
+        }
+      }
+    },
+    {
+      "name": "7. Prueba Seguridad 401 - Sin JWT (GET /api/tickets/estadisticas)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tickets/estadisticas",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "estadisticas"]
+        }
+      }
+    },
+    {
+      "name": "8. Prueba Seguridad 401 - JWT Alterado (GET /api/tickets/estadisticas)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.token_alterado_invalido.firma_falsa",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tickets/estadisticas",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "estadisticas"]
+        }
+      }
+    }
+  ]
+}

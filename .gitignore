@@ -31,3 +31,8 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Environment & OS ###
+.env
+.DS_Store
+
