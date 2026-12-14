@@ -1,0 +1,15 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="MS Productor (8080)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="cl.duoc.tickets.productor.ProductorApplication" />
+    <module name="ms-productor" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/ms-productor" />
+    <envs>
+      <env name="APP_SECURITY_ENABLED" value="true" />
+      <env name="RABBITMQ_HOST" value="localhost" />
+      <env name="DB_URL" value="jdbc:postgresql://localhost:5432/tickets_db" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

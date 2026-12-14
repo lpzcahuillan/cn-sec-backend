@@ -1,0 +1,113 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: tickets-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-admin}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-admin123}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tickets-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: tickets-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tickets_db}
+      POSTGRES_USER: ${POSTGRES_USER:-tickets_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tickets_pass123}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tickets_user} -d ${POSTGRES_DB:-tickets_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tickets-net
+
+  ms-productor:
+    build:
+      context: ./ms-productor
+      dockerfile: Dockerfile
+    container_name: ms-productor
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      APP_SECURITY_ENABLED: ${APP_SECURITY_ENABLED:-true}
+      APP_SECURITY_REQUIRE_RUT_CLAIM: ${APP_SECURITY_REQUIRE_RUT_CLAIM:-false}
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-https://login.microsoftonline.com/59e04791-5511-4ed2-9bba-ceb9ee1b3b91/v2.0}
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-https://login.microsoftonline.com/59e04791-5511-4ed2-9bba-ceb9ee1b3b91/discovery/v2.0/keys}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-fa2f7bf2-cc17-4ef2-86a3-68c9111140b2}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-admin}
+      RABBITMQ_PASS: ${RABBITMQ_PASS:-admin123}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tickets_db}
+      DB_USER: ${POSTGRES_USER:-tickets_user}
+      DB_PASS: ${POSTGRES_PASSWORD:-tickets_pass123}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-tickets-eventos-cdy2204}
+      AWS_S3_REGION: ${AWS_S3_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    networks:
+      - tickets-net
+
+  ms-consumidor:
+    build:
+      context: ./ms-consumidor
+      dockerfile: Dockerfile
+    container_name: ms-consumidor
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      SERVER_PORT: 8081
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-admin}
+      RABBITMQ_PASS: ${RABBITMQ_PASS:-admin123}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tickets_db}
+      DB_USER: ${POSTGRES_USER:-tickets_user}
+      DB_PASS: ${POSTGRES_PASSWORD:-tickets_pass123}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-tickets-eventos-cdy2204}
+      AWS_S3_REGION: ${AWS_S3_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    networks:
+      - tickets-net
+
+volumes:
+  rabbitmq_data:
+  postgres_data:
+
+networks:
+  tickets-net:
+    driver: bridge

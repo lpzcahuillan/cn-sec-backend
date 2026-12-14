@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="MS Consumidor (8081)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="cl.duoc.tickets.consumidor.ConsumidorApplication" />
+    <module name="ms-consumidor" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/ms-consumidor" />
+    <envs>
+      <env name="RABBITMQ_HOST" value="localhost" />
+      <env name="DB_URL" value="jdbc:postgresql://localhost:5432/tickets_db" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

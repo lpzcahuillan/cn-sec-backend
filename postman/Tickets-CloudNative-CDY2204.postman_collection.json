@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "CDY2204 S6 - Sistema de Tickets Cloud Native (API Gateway + Azure AD B2C + S3)",
-    "_postman_id": "cdy2204-s6-tickets-cloudnative",
-    "description": "Coleccion lista para probar todos los endpoints del Sistema de Gestion de Reservas de Eventos con Tickets a traves de AWS API Gateway protegido con JWT de Azure AD B2C.",
+    "name": "CDY2204 - Sistema de Tickets Cloud Native (API Gateway + Azure B2C + RabbitMQ + DLQ + S3 + PostgreSQL)",
+    "_postman_id": "cdy2204-tickets-rabbitmq-dlq",
+    "description": "Coleccion para probar MS Productor -> RabbitMQ (Cola principal + DLQ) -> MS Consumidor -> AWS S3 + PostgreSQL a traves de AWS API Gateway con JWT de Azure AD B2C.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -57,11 +57,11 @@
     },
     {
       "key": "token_url",
-      "value": "https://login.microsoftonline.com/REEMPLAZA-TENANT-ID/oauth2/v2.0/token"
+      "value": "https://login.microsoftonline.com/59e04791-5511-4ed2-9bba-ceb9ee1b3b91/oauth2/v2.0/token"
     },
     {
       "key": "client_id",
-      "value": "REEMPLAZA-CLIENT-ID"
+      "value": "fa2f7bf2-cc17-4ef2-86a3-68c9111140b2"
     },
     {
       "key": "client_secret",
@@ -69,7 +69,7 @@
     },
     {
       "key": "scope",
-      "value": "api://REEMPLAZA-CLIENT-ID/.default"
+      "value": "https://ticketscloudnative.onmicrosoft.com/fa2f7bf2-cc17-4ef2-86a3-68c9111140b2/.default"
     },
     {
       "key": "ticket_id",
@@ -78,18 +78,18 @@
   ],
   "item": [
     {
-      "name": "1. Generar Ticket (POST /api/tickets/generar)",
+      "name": "1. Generar Ticket -> Encola en RabbitMQ (POST /api/tickets/generar)",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+              "pm.test('Status 202 Accepted (Encolado en RabbitMQ)', function () { pm.response.to.have.status(202); });",
               "const data = pm.response.json();",
-              "if (data && data.ticket && data.ticket.id) {",
-              "    pm.collectionVariables.set('ticket_id', data.ticket.id);",
-              "    console.log('ticket_id guardado:', data.ticket.id);",
+              "if (data && data.ticketId) {",
+              "    pm.collectionVariables.set('ticket_id', data.ticketId);",
+              "    console.log('ticket_id encolado:', data.ticketId);",
               "}"
             ]
           }
@@ -105,7 +105,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"evento\": \"Concierto Rock Santiago 2026\",\n  \"usuario\": \"Juan Perez\",\n  \"correoUsuario\": \"juan.perez@duocuc.cl\",\n  \"lugar\": \"Movistar Arena, Santiago\",\n  \"fechaEvento\": \"2026-12-15 20:30\",\n  \"categoria\": \"VIP\",\n  \"asiento\": \"A-12\",\n  \"cantidad\": 2,\n  \"precioUnitario\": 45000\n}"
+          "raw": "{\n  \"evento\": \"Concierto Rock Santiago 2026\",\n  \"usuario\": \"Juan Perez\",\n  \"correoUsuario\": \"juan.perez@duocuc.cl\",\n  \"lugar\": \"Movistar Arena, Santiago\",\n  \"fechaEvento\": \"2026-12-20 20:30\",\n  \"categoria\": \"VIP\",\n  \"asiento\": \"A-12\",\n  \"cantidad\": 2,\n  \"precioUnitario\": 45000\n}"
         },
         "url": {
           "raw": "{{base_url}}/api/tickets/generar",
@@ -115,19 +115,61 @@
       }
     },
     {
-      "name": "2. Subir Ticket a S3 (POST /api/tickets/{id}/subir-s3)",
+      "name": "2a. Prueba DLQ - Error en S3 (POST /api/tickets/generar)",
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"evento\": \"Evento Prueba Error S3\",\n  \"usuario\": \"Maria Error\",\n  \"correoUsuario\": \"maria@duocuc.cl\",\n  \"lugar\": \"Estadio Nacional\",\n  \"fechaEvento\": \"2026-12-28 21:00\",\n  \"categoria\": \"GENERAL\",\n  \"asiento\": \"C-99\",\n  \"cantidad\": 1,\n  \"precioUnitario\": 25000,\n  \"simularError\": true,\n  \"tipoErrorSimulado\": \"S3\"\n}"
+        },
         "url": {
-          "raw": "{{base_url}}/api/tickets/{{ticket_id}}/subir-s3",
+          "raw": "{{base_url}}/api/tickets/generar",
           "host": ["{{base_url}}"],
-          "path": ["api", "tickets", "{{ticket_id}}", "subir-s3"]
+          "path": ["api", "tickets", "generar"]
         }
       }
     },
     {
-      "name": "3a. Descargar Ticket por Usuario - PDF/ZIP (GET /api/tickets/descargar)",
+      "name": "2b. Prueba DLQ - Error en BD con Rollback S3 (POST /api/tickets/generar)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"evento\": \"Evento Prueba Error BD\",\n  \"usuario\": \"Carlos Error\",\n  \"correoUsuario\": \"carlos@duocuc.cl\",\n  \"lugar\": \"Teatro Caupolican\",\n  \"fechaEvento\": \"2026-12-29 20:00\",\n  \"categoria\": \"PLATEA\",\n  \"asiento\": \"P-10\",\n  \"cantidad\": 2,\n  \"precioUnitario\": 30000,\n  \"simularError\": true,\n  \"tipoErrorSimulado\": \"BD\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/tickets/generar",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets", "generar"]
+        }
+      }
+    },
+    {
+      "name": "3. Listar Tickets Guardados en PostgreSQL (GET /api/tickets)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/tickets",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tickets"]
+        }
+      }
+    },
+    {
+      "name": "4. Descargar Ticket por Usuario - PDF/ZIP desde S3 (GET /api/tickets/descargar)",
       "request": {
         "method": "GET",
         "header": [],
@@ -145,29 +187,7 @@
       }
     },
     {
-      "name": "3b. Descargar Tickets por Evento - JSON (GET /api/tickets/descargar)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/api/tickets/descargar?evento=Concierto%20Rock&formato=json",
-          "host": ["{{base_url}}"],
-          "path": ["api", "tickets", "descargar"],
-          "query": [
-            {
-              "key": "evento",
-              "value": "Concierto Rock"
-            },
-            {
-              "key": "formato",
-              "value": "json"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "name": "4. Modificar Detalles del Ticket (PUT /api/tickets/{id})",
+      "name": "5. Modificar Detalles del Ticket en BD + S3 (PUT /api/tickets/{id})",
       "request": {
         "method": "PUT",
         "header": [
@@ -188,7 +208,7 @@
       }
     },
     {
-      "name": "5. Reportar Estadisticas por Evento (GET /api/tickets/estadisticas)",
+      "name": "6. Reportar Estadisticas desde PostgreSQL (GET /api/tickets/estadisticas)",
       "request": {
         "method": "GET",
         "header": [],
@@ -200,7 +220,7 @@
       }
     },
     {
-      "name": "6. Eliminar Ticket Especifico (DELETE /api/tickets/{id})",
+      "name": "7. Eliminar Ticket de BD + S3 (DELETE /api/tickets/{id})",
       "request": {
         "method": "DELETE",
         "header": [],
@@ -212,7 +232,7 @@
       }
     },
     {
-      "name": "7. Prueba Seguridad 401 - Sin JWT (GET /api/tickets/estadisticas)",
+      "name": "8. Prueba Seguridad 401 - Sin JWT",
       "request": {
         "auth": {
           "type": "noauth"
@@ -227,7 +247,7 @@
       }
     },
     {
-      "name": "8. Prueba Seguridad 401 - JWT Alterado (GET /api/tickets/estadisticas)",
+      "name": "9. Prueba Seguridad 401 - JWT Alterado",
       "request": {
         "auth": {
           "type": "bearer",
